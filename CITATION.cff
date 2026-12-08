@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Tk Common Widgets (Libreria finestre): large, scalable Tkinter windows for scientific programs"
+version: "1.1"
+date-released: "2026-11-25"
+license: BSD-3-Clause
+repository-code: "https://github.com/EDOKILLER/tk-common-widgets"
+authors:
+  - family-names: Battistel
+    given-names: Edoardo
+keywords:
+  - tkinter
+  - gui
+  - python
+  - matplotlib
+  - accessibility
+  - hidpi
+  - astronomy

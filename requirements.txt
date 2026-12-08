@@ -1,0 +1,4 @@
+# tkinter comes with Python (on Ubuntu: sudo apt install python3-tk)
+matplotlib>=3.8   # only for Grafico (plots inside the window)
+numpy>=1.24       # only for the test program
+Pillow>=10        # Tk support for matplotlib (PIL._tkinter_finder)
