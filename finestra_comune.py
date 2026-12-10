@@ -33,7 +33,7 @@ Regole che la libreria applica da sola:
   - controlla_finestra(): l'autotest comune delle finestre.
 """
 
-VERSIONE_FINESTRA = "1.0"
+VERSIONE_FINESTRA = "1.1"
 
 import contextlib
 import json
@@ -58,6 +58,7 @@ SCALE = (1.0, 1.25, 1.5, 1.75, 2.0)
 SCALA_PREDEFINITA = 1.5
 PUNTI_BASE = 13                 # regola 17: base del 100 % fissa, mai dal carattere di Tk
 CARATTERI_COLONNA = 34          # regole 8 e 18: larghezza delle colonne = font.measure("0" * 34)
+CARATTERI_TENDINA_LARGA = 48    # 1.1: una tendina larga può allargare la colonna fino a 48 «0»
 SCALA_NASCONDI_INTRO = 1.8      # regola 13: frase introduttiva nascosta dal 180 %
 PUNTI_MINIMI_SCHEDE = 9         # regola 19
 FRAZIONE_SCHERMO = 0.88         # regola 11
@@ -651,36 +652,93 @@ class Finestra:
 
 
 # =========================================================================== mattoni
+class RigaACapo(ttk.Frame):
+    """Fila di pulsanti che va a capo da sola quando non ci sta (1.1: al 150–200 % i pulsanti
+    in fondo alla fila venivano tagliati). I pulsanti sono figli DIRETTI della fila e messi con
+    grid riga/colonna (regola 3: niente place() né pack(in_=))."""
+
+    def __init__(self, padre, finestra=None, spazio=8):
+        super().__init__(padre)
+        self.finestra = _f(finestra)
+        self.spazio = spazio
+        self.elementi = []            # widget, oppure None = a capo forzato
+        self._ultima = 0
+        self._attesa = None
+        self.bind("<Configure>", self._configura, add="+")
+        self.finestra.al_cambio_scala(lambda s: self.after(40, self.disponi))
+
+    def pulsante(self, testo, comando, grande=False, **opzioni):
+        b = ttk.Button(self, text=testo, command=comando, style="Grande.TButton" if grande else "TButton", **opzioni)
+        return self.aggiungi(b)
+
+    def aggiungi(self, widget):
+        """widget deve essere figlio di questa fila."""
+        self.elementi.append(widget)
+        if isinstance(widget, (ttk.Button, tk.Button)):
+            self.finestra.importante(widget)
+        self._programma()
+        return widget
+
+    def a_capo(self):
+        self.elementi.append(None)
+        self._programma()
+
+    def _configura(self, evento):
+        if abs(evento.width - self._ultima) > 3:
+            self._ultima = evento.width
+            self._programma()
+
+    def _programma(self):
+        if self._attesa is None:
+            self._attesa = self.after_idle(self.disponi)
+
+    def disponi(self):
+        self._attesa = None
+        try:
+            larg = self.winfo_width()
+        except tk.TclError:
+            return
+        if larg < 20:                               # non ancora disposta: tutto su una fila
+            larg = 10 ** 6
+        r = c = x = 0
+        for w in self.elementi:
+            if w is None:
+                r, c, x = r + 1, 0, 0
+                continue
+            try:
+                lw = w.winfo_reqwidth() + self.spazio
+            except tk.TclError:
+                continue
+            if c > 0 and x + lw > larg:
+                r, c, x = r + 1, 0, 0
+            w.grid(row=r, column=c, sticky="w", padx=(0, self.spazio), pady=(0, 4))
+            c, x = c + 1, x + lw
+
+
 class BarraInBasso(ttk.Frame):
-    """Parte bassa fissa: riga di stato, righe di pulsanti e firma. Creata da Finestra (regola 1).
-    I pulsanti si creano DENTRO la loro riga (regola 3): niente place() né pack(in_=)."""
+    """Parte bassa fissa: riga di stato, pulsanti (che vanno a capo da soli) e firma.
+    Creata da Finestra e impacchettata prima del contenuto (regola 1)."""
 
     def __init__(self, padre, finestra, firma=FIRMA):
         super().__init__(padre, padding=(10, 4, 10, 6))
         self.finestra = finestra
-        self.righe = []
         self.columnconfigure(0, weight=1)
         self.var_stato = tk.StringVar(finestra.radice, value="")
         self.etichetta_stato = Etichetta(self, textvariable=self.var_stato, finestra=finestra, foreground="#374151")
         self.etichetta_stato.grid(row=0, column=0, columnspan=2, sticky="ew")
         nascondi_presto = self.etichetta_stato
         self.after_idle(lambda: nascondi(nascondi_presto) if not self.var_stato.get() else None)
+        self.fila = RigaACapo(self, finestra)
+        self.fila.grid(row=1, column=0, sticky="ew", pady=(4, 0))
         self.etichetta_firma = ttk.Label(self, text=firma, style="Piccolo.TLabel")
         self.etichetta_firma.grid(row=1, column=1, sticky="se", padx=(12, 0))
-        self.nuova_riga()
 
     def nuova_riga(self):
-        riga = ttk.Frame(self)
-        riga.grid(row=len(self.righe) + 1, column=0, sticky="w", pady=(4, 0))
-        self.righe.append(riga)
-        return riga
+        """I pulsanti dopo questa chiamata cominciano su una fila nuova."""
+        self.fila.a_capo()
 
-    def pulsante(self, testo, comando, grande=False, riga=None):
-        cornice = self.righe[-1] if riga is None else self.righe[riga]
-        b = ttk.Button(cornice, text=testo, command=comando, style="Grande.TButton" if grande else "TButton")
-        b.pack(side="left", padx=(0, 8))
-        self.finestra.importante(b)
-        return b
+    def pulsante(self, testo, comando, grande=False):
+        return self.fila.pulsante(testo, comando, grande)
 
     def stato(self, testo):
         self.var_stato.set(testo or "")
@@ -788,6 +846,17 @@ class RigaTendina(ttk.Frame):
         valori = [str(v) for v in valori]
         self.tendina.configure(values=valori)
         self._larghezza(valori)
+        if self.larga:
+            c = _f(None)
+            for col in c.colonne:
+                col.after(40, col.aggiorna_larghezza)
+
+    def larghezza_testo(self):
+        """Pixel che servono alla tendina per mostrare il valore più lungo (stessa formula dell'autotest)."""
+        car = tkfont.nametofont("TkDefaultFont", root=_f(None).radice)
+        valori = [str(v) for v in self.tk.splitlist(self.tendina.cget("values"))] + [self.variabile.get()]
+        alto = max(self.tendina.winfo_reqheight(), _f(None).altezza_riga())
+        return max(car.measure(v) for v in valori) + alto + 16
 
     def get(self):
         return self.variabile.get()
@@ -882,7 +951,8 @@ class RigaPulsanti(ttk.Frame):
 class ColonnaScorrevole(ttk.Frame):
     """Regola 10: colonna di comandi in una tela scorrevole, barra visibile solo quando serve.
     I mattoni vanno creati dentro .interno e messi con .aggiungi(widget) (grid, una riga ciascuno).
-    Larghezza = max(font.measure("0"*34), righe di pulsanti e comandi fissi) (regole 8 e 18)."""
+    Larghezza = max(font.measure("0"*34), righe di pulsanti e comandi fissi) (regole 8 e 18).
+    Con caratteri=0 è una pagina scorrevole (testi lunghi in una scheda): nessuna larghezza minima."""
 
     def __init__(self, padre, finestra=None, caratteri=CARATTERI_COLONNA):
         super().__init__(padre)
@@ -932,6 +1002,9 @@ class ColonnaScorrevole(ttk.Frame):
                 larg = max(larg, w.winfo_reqwidth())
             elif isinstance(w, RigaTendina) and not w.larga:
                 larg = max(larg, w.tendina.winfo_reqwidth() + f.larghezza_colonna(8))
+            elif isinstance(w, RigaTendina):
+                # 1.1: la tendina larga deve mostrare il valore più lungo (fino a 48 caratteri «0»)
+                larg = max(larg, min(w.larghezza_testo(), f.larghezza_colonna(CARATTERI_TENDINA_LARGA)))
         spessore = max(12, round(f.altezza_riga() * 0.65))
         return larg + 20 + spessore + 6
 
@@ -1084,8 +1157,10 @@ class Schede(ttk.Notebook):
         return cornice
 
     def _pad(self):
-        r = self.finestra.altezza_riga()
-        return round(r * 0.6), max(2, round(r * 0.22))
+        """1.1: lo spazio attorno ai nomi segue il carattere delle LINGUETTE, non quello della finestra
+        (al 200 % con le linguette a 9 punti lo spazio da solo valeva ~700 pixel)."""
+        r = self.carattere.metrics("linespace")
+        return max(4, round(r * 0.5)), max(2, round(r * 0.22))
 
     def _adatta_linguette_stile(self):
         self.finestra.stile.configure(self.nome_stile + ".Tab", font=self.carattere, padding=self._pad())
@@ -1143,7 +1218,7 @@ class Grafico(ttk.Frame):
         self.figura = Figure(figsize=FIGURA_MINIMA, dpi=f.dpi_grafici(), layout="constrained")
         self.tela = FigureCanvasTkAgg(self.figura, master=self)
         self.barra_mpl = NavigationToolbar2Tk(self.tela, self, pack_toolbar=False)   # mai mostrata
-        self.riga = ttk.Frame(self)
+        self.riga = RigaACapo(self, f, spazio=6)       # va a capo se il grafico è stretto
         self.pulsanti = {}
         if pulsanti:
             self.riga.pack(side="bottom", fill="x", pady=(4, 0))                   # regola 1
@@ -1153,9 +1228,7 @@ class Grafico(ttk.Frame):
                                            ("sposta", "Sposta", self._sposta),
                                            ("ingrandisci", "Ingrandisci", self._ingrandisci),
                                            ("salva", "Salva…", self.salva)):
-                b = ttk.Button(self.riga, text=testo, command=comando)
-                b.pack(side="left", padx=(0, 6))
-                self.pulsanti[chiave] = b
+                self.pulsanti[chiave] = self.riga.pulsante(testo, comando)
         self.widget = self.tela.get_tk_widget()
         self.widget.configure(width=200, height=150)    # niente richieste enormi alla finestra
         self.widget.pack(side="top", fill="both", expand=True)
@@ -1462,7 +1535,7 @@ def _carattere_widget(w, radice):
 
 def _colonna_di(w, finestra):
     for c in finestra.colonne:
-        if str(w).startswith(str(c.interno) + "."):
+        if str(w) == str(c.interno) or str(w).startswith(str(c.interno) + "."):
             return c
     return None
 
@@ -1565,10 +1638,12 @@ def _controlla_vista(finestra, dove):
                 continue
         except tk.TclError:
             continue
+        if not c.caratteri:              # pagina scorrevole (caratteri=0): larga quanto la scheda
+            continue
         n += 1
-        if c.winfo_width() < finestra.larghezza_colonna() * 0.95:
-            problema(f"colonna dei comandi schiacciata ({c.winfo_width()} px, ne servono almeno "
-                     f"{finestra.larghezza_colonna()})")
+        minimo = finestra.larghezza_colonna(c.caratteri)
+        if c.winfo_width() < minimo * 0.95:
+            problema(f"colonna dei comandi schiacciata ({c.winfo_width()} px, ne servono almeno {minimo})")
     for g in finestra.grafici:
         if not g.visibile():
             continue

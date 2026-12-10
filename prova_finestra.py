@@ -29,9 +29,10 @@ TITOLO = f"{NOME} {VERSIONE} – tutti i mattoni della libreria comune"
 CLASSE = "ProvaFinestra"          # StartupWMClass=Provafinestra
 PROGRAMMA = "prova_finestra"
 
-CATALOGHI = ["Gillessen et al. 2017 – orbite di 40 stelle (VizieR J/ApJ/837/30)",
-             "Chu et al. 2018 – 87 velocità Keck di S2 (J/ApJ/854/12)",
-             "Chu et al. 2023 – 970 velocità Keck di 28 stelle (J/ApJ/948/94)"]
+# regola 12: testi brevi; una tendina larga allarga la colonna al massimo fino a 48 «0»
+CATALOGHI = ["Gillessen 2017 (orbite di 40 stelle)",
+             "Chu 2018 (velocità Keck di S2)",
+             "Chu 2023 (velocità Keck di 28 stelle)"]
 
 
 # =========================================================================== disegni di prova
@@ -164,8 +165,10 @@ class Prova:
         self.registro.pack(fill="both", expand=True)
         self.registro.scrivi(f"{TITOLO} · {fc.FIRMA}")
         self.registro.scrivi("Qui scrivono i calcoli in sottofondo (pulsante «Calcola»).")
-        pagina_testo = sc.aggiungi("Testo", padding=16)
-        pagina_testo.columnconfigure(0, weight=1)
+        # 1.1: al 200 % il testo è più alto della scheda: pagina scorrevole
+        scorre = fc.ColonnaScorrevole(sc.aggiungi("Testo"), f, caratteri=0)   # pagina, non colonna
+        scorre.pack(fill="both", expand=True)
+        pagina_testo = scorre.interno
         ttk.Label(pagina_testo, text="Testi che vanno a capo", style="Titolo.TLabel").grid(row=0, column=0, sticky="w")
         for n, frase in enumerate((
                 "Ogni etichetta della libreria va a capo seguendo la larghezza che ha davvero: allarga e "

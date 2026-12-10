@@ -1,4 +1,4 @@
-# Libreria finestre 1.0 – `finestra_comune.py`
+# Libreria finestre 1.1 – `finestra_comune.py`
 
 © 2026 Edoardo Battistel · licenza BSD-3
 
@@ -16,7 +16,7 @@ Tutte le lezioni sulle finestre Tk (regole 1–20 del riepilogo) in un modulo so
 ## Prova (Edoardo, una volta sola)
 
 ```bash
-cd ~/Claude/Astropy/libreria_finestre/versione_1.0
+cd ~/Claude/Astropy/libreria_finestre/versione_1.1
 { python3 prova_finestra.py --autotest; } 2>&1 | tee ~/Claude/Astropy/prova_finestra.txt
 python3 prova_finestra.py --scala 100     # screenshot delle schede «Orbita» e «Affollato»
 python3 prova_finestra.py --scala 150
@@ -49,7 +49,7 @@ Nel file `.desktop`: `StartupWMClass=` + `fc.classe_finestra("CurveRotazione")` 
 ## Mattoni
 
 - `Finestra` – `tk.Tk(className=…)`, 88 % dello schermo, icona, firma, tema clam, scala 100–200 % (base fissa 13 punti), `barra` (in basso, impacchettata prima) e `corpo`; `messaggio`, `errore`, `domanda` (finestre proprie ridimensionabili), `scegli_file`, `salva_file`, `scegli_cartella` (zenity, ripiego su Tk), `tendina_scala`, `nascondi_da_scala`, `stato`, `al_cambio_scala`, `impostazioni`.
-- `Etichetta`, `Suggerimento`, `Spunta`, `RigaTendina` (corta o `larga=True`), `RigaCampo`, `Contatore` (− / +), `RigaPulsanti`, `ColonnaScorrevole`, `PannelloDiviso` (sashpos), `PulsanteOpzioni`, `Schede`, `Grafico`, `Tabella`, `Registro`, `Lavoro` (calcoli in sottofondo).
+- `Etichetta`, `Suggerimento`, `Spunta`, `RigaTendina` (corta o `larga=True`), `RigaCampo`, `Contatore` (− / +), `RigaPulsanti` (fila fissa, per la colonna), `RigaACapo` (fila che va a capo da sola: barra in basso e pulsanti dei grafici), `ColonnaScorrevole` (anche per pagine di testo lunghe), `PannelloDiviso` (sashpos), `PulsanteOpzioni`, `Schede`, `Grafico`, `Tabella`, `Registro`, `Lavoro` (calcoli in sottofondo).
 - Funzioni: `avvia_esterno`, `ambiente_esterno`, `ambiente_esterno_attivo` (per ffmpeg degli MP4), `apri_con_sistema`, `risorsa`, `legenda_fuori`, `firma_figura`, `nascondi` / `mostra`, `aspetta`, `controlla_finestra` (autotest comune).
 
 ## Regole d'uso
@@ -60,7 +60,14 @@ Nel file `.desktop`: `StartupWMClass=` + `fc.classe_finestra("CurveRotazione")` 
 - Autotest del programma: `Finestra(..., autotest=True)` (impostazioni di base, messaggi che non aspettano, niente zenity), poi `fc.controlla_finestra(f)`.
 - PyInstaller con grafici: `--hidden-import PIL._tkinter_finder`.
 
-## Limiti noti della 1.0
+## Novità della 1.1 (dopo il primo autotest sul PC)
+
+- Pulsanti della barra in basso e dei grafici in una `RigaACapo`: vanno a capo invece di essere tagliati.
+- Spazio attorno ai nomi delle linguette legato al carattere delle linguette (al 200 % valeva ~700 pixel).
+- Una tendina larga allarga la colonna fino a 48 «0» per mostrare il valore più lungo.
+- Autotest: la cornice interna della colonna scorrevole non è più segnalata come «fuori dal bordo».
+
+## Limiti noti
 
 - Le schede dentro altre schede vengono controllate solo sulla linguetta che mostrano.
 - Su Wayland `winfo_containing` funziona solo dentro la finestra stessa (va bene per l'autotest).
